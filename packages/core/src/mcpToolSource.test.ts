@@ -58,6 +58,22 @@ function serverWithAccountTool() {
   });
 }
 
+// A server of the 2026-07-28 revision that lets a client keep its tool list for a minute, and lists the account
+// tool to a signed in visitor only.
+function cachingServerWithAccountTool() {
+  const handler = createMcpHandler(({ requestInfo }) => {
+    const server = new ModernMcpServer({ name: 'bookshop', version: '1.0.0' }, {
+      cacheHints: { 'tools/list': { ttlMs: 60_000, cacheScope: 'private' } },
+    });
+    server.registerTool('search', { description: 'Search the catalog' }, async () => ({ content: [] }));
+    if (requestInfo?.headers.get('authorization') === 'Bearer session-token') {
+      server.registerTool('list_my_orders', { description: 'The visitor\'s orders' }, async () => ({ content: [] }));
+    }
+    return server;
+  });
+  return createServer(toNodeHandler(handler));
+}
+
 // A server that keeps a session per client, and forgets them all when it restarts, as a redeployed server does.
 // A request with a session it does not hold gets 404, as the Streamable HTTP transport says.
 function serverWithSessions() {
@@ -171,6 +187,22 @@ test('a question after the visitor signs in is offered the tools of their accoun
   await ask();
   assert.deepEqual(session.offered, [['search'], ['search', 'list_my_orders']]);
   assert.equal(lists, 2);
+});
+
+test('a tool list the server lets the client keep still gives a signed in visitor their tools', async (context) => {
+  let signedIn = false;
+  const source = new McpToolSource(await listening(cachingServerWithAccountTool(), context), 'bookshop', {
+    fetch: (input, init) => {
+      const headers = new Headers(init?.headers);
+      if (signedIn) {
+        headers.set('authorization', 'Bearer session-token');
+      }
+      return fetch(input, { ...init, headers });
+    },
+  });
+  assert.deepEqual((await source.listTools()).map((tool) => tool.name), ['search']);
+  signedIn = true;
+  assert.deepEqual((await source.listTools()).map((tool) => tool.name), ['search', 'list_my_orders']);
 });
 
 test('a call after the server ended the session opens a new one and goes through', async (context) => {

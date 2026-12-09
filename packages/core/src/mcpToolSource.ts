@@ -120,9 +120,11 @@ export class McpToolSource implements ToolSource {
   }
 
   // The catalog is read at each call, on the kept connection. The server lists the tools of the caller's level,
-  // so a visitor who signs in sees the tools of their account at the next question, which reads it once.
+  // so a visitor who signs in sees the tools of their account at the next question, which reads it once. A server
+  // of the 2026-07-28 revision may give the list a cache lifetime, which the client would otherwise serve from its
+  // cache without asking: the list is fetched anew, and the fresh one kept for the client's own reads of it.
   async listTools(): Promise<ToolDefinition[]> {
-    const { tools } = await this.request((client) => client.listTools());
+    const { tools } = await this.request((client) => client.listTools(undefined, { cacheMode: 'refresh' }));
     return tools.map((tool) => ({
       name: tool.name,
       description: tool.description ?? '',
