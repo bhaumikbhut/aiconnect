@@ -95,7 +95,7 @@ The SDK is four packages under the `@tensorpass` scope, plus a demo, an example,
 | `apps/demo` | A bookshop playground on port 4605, with every module at `?module=panel`, `popup`, `inline`, `page` or `search`, and the Web Components at `/elements.html`. |
 | `examples/web-components` | A plain HTML page with a chat and a bookshop MCP server, which opens in StackBlitz. |
 | `integrations/wordpress` | The WordPress plugin: the chat as a block and a shortcode, and the site's posts served as an MCP server. |
-| `integrations/claude-code` | The Claude Code plugin: the five skills of `skills` and the two TensorPass MCP servers. |
+| `integrations/claude-code` | The Claude Code plugin: the five skills in its `skills` folder and the two TensorPass MCP servers. |
 
 ## Install AI Connect
 
@@ -290,6 +290,19 @@ const model = new ChatOpenAI({
 
 Any account in the wallet can answer any of these protocols. For example, a Claude plan can answer a request from the OpenAI SDK. The model in each answer is the one the visitor picked for your site in the wallet, and the answer reports its name. The [AI SDK guide](https://tensorpass.app/docs/guides/existing-sdks) has a page for each SDK, including LlamaIndex.
 
+The Vercel AI SDK's `openai()` models have their `store` option on by default, and with it they send an earlier answer as an `item_reference` to its id. `AiConnect.fetch` keeps the last 256 answers it gave in memory, for each `AiConnect`, and reads each reference from them. A chat the site saves and restores, for example after a reload, names answers of an earlier page, and the fetch refuses it with a 400. Such a site sets `store: false` once on the model, and the SDK then sends each earlier answer in full:
+
+```ts
+import { defaultSettingsMiddleware, wrapLanguageModel } from 'ai';
+
+const model = wrapLanguageModel({
+  model: provider('gpt-4o-mini'),
+  middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai: { store: false } } } }),
+});
+```
+
+One call takes the same setting as `providerOptions: { openai: { store: false } }`. The wallet stores no conversation, so the `conversation` and `previousResponseId` options of the OpenAI provider get a 400.
+
 ## WordPress and Shopify
 
 The WordPress plugin in `integrations/wordpress` adds the chat as a block and a shortcode, and serves the site's published posts and pages as an MCP server, so the visitor's model searches the site before it answers. It needs WordPress 6.5 or later with PHP 8.1. The plugin is not in the WordPress plugin directory yet; `integrations/wordpress/scripts/package.sh` builds its zip. See the [WordPress quickstart](https://tensorpass.app/docs/quickstart/wordpress).
@@ -312,7 +325,7 @@ The tool loop of `useAiChat` and `runConversation` calls the tools the model ask
 
 ## Skills for coding agents
 
-The `skills` folder holds five [Agent Skills](https://agentskills.io/specification) for Claude Code, Cursor, Codex, Gemini CLI and any agent that reads skills:
+The `integrations/claude-code/skills` folder holds five [Agent Skills](https://agentskills.io/specification) for Claude Code, Cursor, Codex, Gemini CLI and any agent that reads skills:
 
 | Skill | Use it to |
 | --- | --- |
